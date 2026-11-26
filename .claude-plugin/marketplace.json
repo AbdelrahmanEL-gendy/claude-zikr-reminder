@@ -1,0 +1,6 @@
+{
+  "name": "claude-zikr-reminder",
+  "description": "Zikr Reminder for Claude Code: a gentle zikr on the edge of your screen while you work.",
+  "owner": { "name": "Abdelrahman Elgendy" },
+  "plugins": [{ "name": "zikr-reminder", "source": "./" }]
+}

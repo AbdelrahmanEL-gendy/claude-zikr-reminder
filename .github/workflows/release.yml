@@ -1,0 +1,58 @@
+# Builds the ready-to-run island for Windows and Mac whenever a version tag
+# (v0.4.0, v0.5.0, ...) is pushed, and attaches the zips to that release.
+# The mod downloads the one that matches the computer, so nobody needs Node.js.
+# The tag must match "version" in .claude-plugin/plugin.json.
+name: Build island
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32, arch: x64 }
+          - { os: macos-latest, platform: darwin, arch: arm64 }
+          - { os: macos-latest, platform: darwin, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: overlay
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx electron-packager . "Zikr Island" --platform=${{ matrix.platform }} --arch=${{ matrix.arch }} --out=dist --overwrite --asar --ignore=^/dist --extend-info=mac-info.plist
+
+      - name: Trim and zip for Windows
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $app = "dist/Zikr Island-win32-x64"
+          Get-ChildItem "$app/locales" -Filter *.pak | Where-Object Name -ne 'en-US.pak' | Remove-Item
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "dist/zikr-island-win32-x64.zip" -C $app *
+
+      - name: Sign and zip for Mac
+        if: matrix.platform == 'darwin'
+        run: |
+          app="dist/Zikr Island-darwin-${{ matrix.arch }}/Zikr Island.app"
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --keepParent "$app" "dist/zikr-island-darwin-${{ matrix.arch }}.zip"
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Ready-to-run zikr island for Windows and Mac." \
+            || true
+          gh release upload "$GITHUB_REF_NAME" dist/zikr-island-*.zip --clobber

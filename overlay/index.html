@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src file:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Zikr</title>
+<style>
+  /* One scale for every state. Type: 11 caption, 12 footnote, 13 body, 28 zikr (20 when long).
+     Space: 4-point steps, 20 side inset in every open state. Radius: 16 pill, 32 open; inner
+     controls concentric (track 8, segment 6). Controls 20 to 26 high, never under 20. */
+  :root {
+    --spring: cubic-bezier(.22, 1.18, .36, 1);
+    --settle: cubic-bezier(.4, 0, .2, 1);
+    --ink: rgba(255, 255, 255, .96);
+    --ink-2: rgba(255, 255, 255, .66);
+    --ink-3: rgba(255, 255, 255, .52);
+    --fill: rgba(255, 255, 255, .09);
+    --fill-2: rgba(255, 255, 255, .15);
+    --fill-3: rgba(255, 255, 255, .24);
+    --green: #34c759;
+    --red: #ff453a;
+    --red-hover: #ff5b52;
+    --bg: linear-gradient(180deg, #1c1c1f 0%, #0b0b0c 46%, #020202 100%);
+    --shadow: 0 12px 32px rgba(0,0,0,.34), 0 3px 8px rgba(0,0,0,.22);
+    --sheen: linear-gradient(180deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.05) 36%, rgba(255,255,255,0) 58%);
+    --rim: inset 0 0 0 .5px rgba(255,255,255,.16), inset 0 -.5px 0 rgba(255,255,255,.1);
+    --seg-on: rgba(255, 255, 255, .24);
+    --seg-on-ink: #fff;
+    --seg-on-shadow: 0 1px 3px rgba(0,0,0,.45), inset 0 .5px 0 rgba(255,255,255,.22);
+    --switch-off: rgba(255, 255, 255, .15);
+    --focus: rgba(255, 255, 255, .6);
+    --sw-rim: rgba(255, 255, 255, .22);
+    --t-caption: 11px;
+    --t-footnote: 12px;
+    --t-body: 13px;
+    --inset: 20px;
+    --r-open: 32px;
+    --ui: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --arabic: "Amiri", "Noto Naskh Arabic", "Geeza Pro", "Sakkal Majalla", "Traditional Arabic", serif;
+  }
+  /* Light: a soft white pill, as macOS draws its light controls. */
+  body[data-theme="light"] {
+    --ink: rgba(0, 0, 0, .88);
+    --ink-2: rgba(0, 0, 0, .64);
+    --ink-3: rgba(0, 0, 0, .54);
+    --fill: rgba(0, 0, 0, .05);
+    --fill-2: rgba(0, 0, 0, .08);
+    --fill-3: rgba(0, 0, 0, .13);
+    --red: #ff3b30;
+    --red-hover: #ff5147;
+    --bg: linear-gradient(180deg, #ffffff 0%, #f7f7f9 46%, #ececef 100%);
+    --shadow: 0 12px 32px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.08);
+    --sheen: linear-gradient(180deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.3) 36%, rgba(255,255,255,0) 58%);
+    --rim: inset 0 0 0 .5px rgba(0,0,0,.1), inset 0 -.5px 0 rgba(0,0,0,.04);
+    --seg-on: #fff;
+    --seg-on-ink: rgba(0, 0, 0, .88);
+    --seg-on-shadow: 0 1px 3px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.06);
+    --switch-off: rgba(0, 0, 0, .12);
+    --focus: rgba(0, 0, 0, .45);
+    --sw-rim: rgba(0, 0, 0, .14);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; overflow: hidden; height: 100%; user-select: none;
+    font: var(--t-body)/1.3 var(--ui); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: default; }
+  button:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 2px; }
+
+  #island {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 132px; height: 32px; overflow: hidden; isolation: isolate;
+    border-radius: 0 0 16px 16px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    transition: width .58s var(--spring), height .58s var(--spring), border-radius .58s var(--spring);
+  }
+  #island::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+    background: var(--sheen); }
+  #island::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+    box-shadow: var(--rim); }
+  #island.idle { transition-duration: .42s; transition-timing-function: var(--settle); }
+  body[data-edge="top"] #island { top: 0; }
+  body[data-edge="bottom"] #island { bottom: 20px; border-radius: 16px; }
+  body[data-align="left"] #island { left: 16px; transform: none; }
+  body[data-align="right"] #island { left: auto; right: 16px; transform: none; }
+  #island.open { width: 392px; height: 104px; }
+  #island.open.tall { height: 120px; }
+  .tall .sub { white-space: normal; }
+  .tall .sub b, .tall .sub span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tall .sub span { margin-top: 1px; }
+  #island.settings { width: 392px; height: 258px; }
+  #island.confirm { width: 300px; height: 104px; }
+  #island.open, #island.settings, #island.confirm { border-radius: 0 0 var(--r-open) var(--r-open); }
+  body[data-edge="bottom"] #island.open, body[data-edge="bottom"] #island.settings, body[data-edge="bottom"] #island.confirm { border-radius: var(--r-open); }
+
+  .layer { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; filter: blur(6px); transform: scale(.96);
+    transition: opacity .14s ease, filter .14s ease, transform .14s ease; }
+  #island.idle .mini, #island.open .card, #island.settings .prefs, #island.confirm .ask { opacity: 1; pointer-events: auto; filter: none; transform: none;
+    transition: opacity .3s ease .12s, filter .3s ease .12s, transform .45s var(--spring) .08s; }
+
+  /* Shared controls */
+  .x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); background: var(--fill); transition: background .2s, color .2s; }
+  .x:hover { background: var(--fill-2); color: var(--ink); }
+  .x svg { width: 12px; height: 12px; }
+  .btn { height: 26px; padding: 0 14px; border-radius: 13px; font-size: var(--t-footnote); font-weight: 600; background: var(--fill-2); transition: background .2s; }
+  .btn:hover { background: var(--fill-3); }
+  .btn.danger { background: var(--red); color: #fff; }
+  .btn.danger:hover { background: var(--red-hover); }
+  .label { font-size: var(--t-caption); font-weight: 500; color: var(--ink-3); }
+
+  /* Resting pill */
+  .mini { display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 12px; }
+  .mini svg { width: 14px; height: 14px; color: var(--ink); flex: none; }
+  .mini span { padding-right: 3px; font-size: var(--t-caption); font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .mini .x { display: none; width: 20px; height: 20px; }
+  .mini .x svg { width: 10px; height: 10px; }
+  #island.idle:hover .mini span { display: none; }
+  #island.idle:hover .mini .x { display: grid; }
+
+  /* Reminder card */
+  .card { display: grid; grid-template-columns: 24px 1fr 24px; column-gap: 12px; align-items: center; padding: 6px var(--inset) 14px; }
+  .wave { display: flex; gap: 3px; align-items: center; height: 16px; }
+  .wave i { width: 3px; height: 4px; border-radius: 2px; background: var(--ink-3); transition: background .3s; }
+  .silent .wave { visibility: hidden; }
+  .speaking .wave i { background: var(--ink); animation: bar .9s var(--settle) infinite alternate; }
+  .speaking .wave i:nth-child(2) { animation-delay: .15s; } .speaking .wave i:nth-child(3) { animation-delay: .3s; } .speaking .wave i:nth-child(4) { animation-delay: .45s; }
+  @keyframes bar { from { height: 4px; } to { height: 16px; } }
+  .text { text-align: center; min-width: 0; }
+  .ar { font-family: var(--arabic); font-size: 28px; line-height: 1.45; direction: rtl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ar.long { font-size: 20px; line-height: 2.03; }
+  .sub { font-size: var(--t-footnote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .sub b { font-weight: 600; color: var(--ink); }
+  .sub span { color: var(--ink-2); }
+  .ctl { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-top: 2px; }
+  .gear { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-3); opacity: 0; transition: opacity .2s, background .2s, color .2s; }
+  #island:hover .gear { opacity: 1; }
+  .gear:hover { background: var(--fill); color: var(--ink); }
+  .gear svg { width: 14px; height: 14px; }
+  .time { position: absolute; left: 56px; right: 56px; bottom: 8px; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; opacity: 0; transition: opacity .3s; }
+  .time div { height: 100%; width: 100%; background: var(--ink-3); border-radius: 1px; }
+  .revealing .time { opacity: 1; }
+
+  /* Settings */
+  .prefs { padding: 16px var(--inset); display: flex; flex-direction: column; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .seg { display: flex; padding: 2px; border-radius: 8px; background: var(--fill); }
+  .seg button { flex: 1; height: 20px; padding: 0 4px; border-radius: 6px; font-size: var(--t-caption); font-weight: 500; color: var(--ink-2); white-space: nowrap; transition: background .2s, color .2s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { color: var(--seg-on-ink); background: var(--seg-on); box-shadow: var(--seg-on-shadow); }
+  .toggles { display: flex; gap: 24px; height: 20px; }
+  .toggle { display: flex; align-items: center; gap: 8px; }
+  .switch { width: 32px; height: 20px; border-radius: 10px; background: var(--switch-off); position: relative; transition: background .25s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .3s var(--spring); }
+  .switch[aria-checked="true"] { background: var(--green); }
+  .switch[aria-checked="true"]::after { transform: translateX(12px); }
+  .foot { display: flex; align-items: center; gap: 12px; }
+  .foot .btn { margin-left: auto; }
+  .swatches { display: none; align-items: center; gap: 8px; }
+  body[data-custom] .swatches { display: flex; }
+  .sw { width: 20px; height: 20px; border-radius: 50%; position: relative; overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--sw-rim), inset 0 1px 0 rgba(255,255,255,.25); }
+  .sub .saw, .tall .sub .saw { display: inline; margin: 0 0 0 2px; font-family: var(--arabic); font-size: 1.25em; line-height: 1; }
+  .sw[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .sw.pick { background: conic-gradient(#ff3b30, #ffcc00, #34c759, #32ade6, #5856d6, #ff2d55, #ff3b30); }
+  .sw.pick input { position: absolute; inset: -4px; width: 28px; height: 28px; opacity: 0; cursor: default; }
+
+  /* Remove confirmation */
+  .ask { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 var(--inset) 2px; text-align: center; }
+  .ask b { font-size: var(--t-body); font-weight: 600; }
+  .ask p { font-size: var(--t-footnote); color: var(--ink-2); margin-top: 2px; }
+  .ask .btns { display: flex; gap: 8px; margin-top: 12px; }
+
+  @media (prefers-reduced-motion: reduce) { #island, .layer, .switch::after { transition-duration: 0s !important; } .wave i { animation: none !important; } }
+</style>
+</head>
+<body data-edge="top" data-align="center">
+<div id="island" class="idle">
+  <div class="layer mini" id="pill">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2.6a9.4 9.4 0 1 0 8.2 13.9A7.6 7.6 0 0 1 13.2 2.6z"/><path d="M18.4 5.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z"/></svg>
+    <span id="mini"></span>
+    <button class="x" id="remove" aria-label="Remove the island" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+
+  <div class="layer card" role="status" aria-live="polite">
+    <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="text">
+      <div class="ar" id="ar" dir="rtl"></div>
+      <div class="sub"><b id="la"></b> <span id="me"></span></div>
+    </div>
+    <div class="ctl">
+      <button class="x" id="shrink" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      <button class="gear" id="gear" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+    <div class="time" aria-hidden="true"><div id="time"></div></div>
+  </div>
+
+  <div class="layer ask" role="alertdialog" aria-label="Remove the zikr island">
+    <b>Remove the zikr island?</b>
+    <p>It comes back the next time you open Claude.</p>
+    <div class="btns"><button class="btn" id="cancel">Cancel</button><button class="btn danger" id="confirmRemove">Remove</button></div>
+  </div>
+
+  <div class="layer prefs">
+    <div class="field"><b class="label">Remind me every</b><div class="seg" data-key="every"></div></div>
+    <div class="field"><b class="label">Place</b><div class="seg" data-key="position"></div></div>
+    <div class="field"><b class="label">Appearance</b><div class="seg" data-key="theme"></div></div>
+    <div class="toggles">
+      <div class="toggle"><b class="label">Voice</b><button class="switch" role="switch" id="voice" aria-label="Voice"></button></div>
+      <div class="toggle"><b class="label">Reminders</b><button class="switch" role="switch" id="active" aria-label="Reminders"></button></div>
+    </div>
+    <div class="foot">
+      <div class="swatches" id="swatches" aria-label="Colour"></div>
+      <button class="btn" id="done">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ADHKAR = [
+  ['سُبْحَانَ اللَّهِ', 'SubhanAllah', 'Glory be to Allah'],
+  ['الْحَمْدُ لِلَّهِ', 'Alhamdulillah', 'All praise is for Allah'],
+  ['اللَّهُ أَكْبَرُ', 'Allahu Akbar', 'Allah is the Greatest'],
+  ['لَا إِلَٰهَ إِلَّا اللَّهُ', 'La ilaha illallah', 'There is no god but Allah'],
+  ['أَسْتَغْفِرُ اللَّهَ', 'Astaghfirullah', 'I seek forgiveness from Allah'],
+  ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'SubhanAllahi wa bihamdihi', 'Glory and praise be to Allah'],
+  ['سُبْحَانَ اللَّهِ الْعَظِيمِ', "SubhanAllahil 'Azim", 'Glory be to Allah, the Magnificent'],
+  ['لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'La hawla wa la quwwata illa billah', 'No power nor strength except through Allah'],
+  ['اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ', "Allahumma salli 'ala sayyidina Muhammad", 'Send blessings upon our master Muhammad ﷺ'],
+  ['حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ', "Hasbunallahu wa ni'mal wakil", 'Allah is enough for us'],
+  ['أَسْتَغْفِرُ اللَّهَ', 'Astaghfirullah', 'I seek forgiveness from Allah'],
+  ['لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ', 'La ilaha illa anta subhanaka', 'No god but You, glory be to You'],
+]
+const SHOW_MS = 15000
+const CHOICES = {
+  every: [[300, '5m'], [600, '10m'], [900, '15m'], [1800, '30m'], [3600, '1h']],
+  position: [['top-center', 'Top'], ['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']],
+  theme: [['dark', 'Dark'], ['light', 'Light'], ['custom', 'Custom']],
+}
+
+// Custom colours: deep, glossy presets, then any colour from the picker.
+const SWATCHES = ['#1c2a48', '#173d2c', '#4a1622', '#3a1f4f', '#0f4c4f', '#e9dcc3', '#f1d3d6']
+
+const toRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+const toHex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')
+const mix = (rgb, to, t) => rgb.map((v, i) => v + (to[i] - v) * t)
+function luminance(rgb) {
+  const [r, g, b] = rgb.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 })
+  return .2126 * r + .7152 * g + .0722 * b
+}
+const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+
+// Text goes white or black, whichever reads better, and the colour is deepened
+// or lightened just enough that even the dimmest label stays readable.
+function customPalette(hex) {
+  let rgb = toRgb(/^#[0-9a-f]{6}$/i.test(hex) ? hex : SWATCHES[0])
+  const isLight = contrast(luminance(rgb), 0) > contrast(luminance(rgb), 1)
+  const target = isLight ? [255, 255, 255] : [0, 0, 0]
+  for (let i = 0; i < 20 && contrast(luminance(rgb), isLight ? 0 : 1) < (isLight ? 9 : 7); i++) rgb = mix(rgb, target, .08)
+  const top = mix(rgb, [255, 255, 255], isLight ? .3 : .1)
+  const bottom = mix(rgb, [0, 0, 0], isLight ? .05 : .22)
+  return { mode: isLight ? 'light' : 'dark', bg: `linear-gradient(180deg, ${toHex(top)} 0%, ${toHex(rgb)} 45%, ${toHex(bottom)} 100%)` }
+}
+
+function applyTheme() {
+  const choice = settings.theme === 'light' || settings.theme === 'custom' ? settings.theme : 'dark'
+  if (choice === 'custom') {
+    const palette = customPalette(settings.color)
+    document.body.dataset.theme = palette.mode
+    document.body.dataset.custom = ''
+    document.body.style.setProperty('--bg', palette.bg)
+  } else {
+    document.body.dataset.theme = choice
+    delete document.body.dataset.custom
+    document.body.style.removeProperty('--bg')
+  }
+}
+
+function paintSwatches() {
+  const box = $('swatches')
+  const chosen = (settings.color || '').toLowerCase()
+  const presets = SWATCHES.map(hex => {
+    const b = document.createElement('button')
+    b.className = 'sw'
+    b.style.background = hex
+    b.setAttribute('aria-label', 'Colour ' + hex)
+    b.setAttribute('aria-pressed', String(chosen === hex))
+    b.onclick = () => save({ color: hex })
+    return b
+  })
+  const pick = document.createElement('label')
+  pick.className = 'sw pick'
+  pick.title = 'Any colour'
+  pick.setAttribute('aria-pressed', String(!!chosen && !SWATCHES.includes(chosen)))
+  const input = document.createElement('input')
+  input.type = 'color'
+  input.value = /^#[0-9a-f]{6}$/i.test(chosen) ? chosen : SWATCHES[0]
+  input.setAttribute('aria-label', 'Any colour')
+  input.oninput = () => { settings = { ...settings, color: input.value }; applyTheme() }
+  input.onchange = () => save({ color: input.value })
+  pick.append(input)
+  box.replaceChildren(...presets, pick)
+}
+
+const $ = id => document.getElementById(id)
+const island = $('island')
+let settings, sounds = { base: '', files: [] }
+let nextAt = 0, hovering = false, revealing = false, hideTimer = null
+const audio = new Audio()
+audio.addEventListener('playing', () => { island.classList.add('speaking'); console.log('audio playing', Date.now(), audio.src) })
+audio.addEventListener('ended', () => island.classList.remove('speaking'))
+audio.addEventListener('pause', () => island.classList.remove('speaking'))
+audio.addEventListener('error', () => console.log('audio error', audio.src))
+
+// Seconds between reminders; anything under a minute is an old test value.
+const every = () => {
+  const secs = settings.every ?? settings.minutes * 60
+  return (secs >= 60 ? secs : 900) * 1000
+}
+
+function setState(state) {
+  const keep = ['speaking', 'revealing', 'silent', 'tall'].filter(c => island.classList.contains(c))
+  island.className = [state, ...keep].join(' ')
+  if (state === 'idle') { island.classList.remove('revealing'); window.zikr.interactive(false) }
+}
+
+function layout() {
+  const [edge, align = 'center'] = settings.position.split('-')
+  document.body.dataset.edge = edge
+  document.body.dataset.align = align
+}
+
+function paintZikr() {
+  const [ar, la, me] = ADHKAR[settings.index % ADHKAR.length]
+  $('ar').textContent = ar
+  $('ar').classList.toggle('long', ar.length > 30)
+  $('la').textContent = la
+  const [before, after] = me.split('ﷺ')
+  $('me').textContent = before
+  if (after !== undefined) {
+    const saw = document.createElement('span')
+    saw.className = 'saw'
+    saw.textContent = 'ﷺ'
+    $('me').append(saw, after)
+  }
+  island.classList.toggle('silent', !settings.voice || !soundFor(settings.index))
+  // Transliteration and meaning that will not fit one line go on two.
+  island.classList.toggle('tall', la.length + me.length > 46)
+}
+
+function paintMini() {
+  if (settings.paused) { $('mini').textContent = 'Off'; return }
+  const secs = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000))
+  $('mini').textContent = revealing ? '' : secs < 60 ? `${secs}s` : `${Math.ceil(secs / 60)}m`
+}
+
+function paintPrefs() {
+  const current = { every: settings.every ?? settings.minutes * 60, position: settings.position, theme: ['light', 'custom'].includes(settings.theme) ? settings.theme : 'dark' }
+  document.querySelectorAll('.seg').forEach(box => {
+    const key = box.dataset.key
+    box.replaceChildren(...CHOICES[key].map(([value, label]) => {
+      const b = document.createElement('button')
+      b.textContent = label
+      b.setAttribute('aria-pressed', String(current[key] === value))
+      b.onclick = () => save({ [key]: value })
+      return b
+    }))
+  })
+  paintSwatches()
+  $('voice').setAttribute('aria-checked', String(settings.voice))
+  $('active').setAttribute('aria-checked', String(!settings.paused))
+}
+
+async function save(change) {
+  settings = await window.zikr.setSettings(change)
+  if ('every' in change || change.paused === false) nextAt = Date.now() + every()
+  if ('position' in change) layout()
+  if ('voice' in change) paintZikr()
+  if ('theme' in change || 'color' in change) applyTheme()
+  paintPrefs(); paintMini()
+}
+
+function soundFor(i) {
+  const n = String(i % ADHKAR.length + 1).padStart(2, '0')
+  return sounds.files.find(f => f.startsWith(n + '.'))
+}
+
+const CHIME_MS = 2000
+const chime = new Audio()
+chime.addEventListener('playing', () => console.log('chime playing', Date.now()))
+let voiceTimer = null
+
+function speak() {
+  const file = soundFor(settings.index)
+  if (!file) return
+  clearTimeout(voiceTimer)
+  chime.src = sounds.base + 'chime.mp3'
+  chime.volume = .7
+  chime.play().catch(() => {})
+  voiceTimer = setTimeout(() => {
+    audio.src = sounds.base + file
+    audio.play().catch(() => {})
+  }, CHIME_MS)
+}
+
+// A reminder: open, read it out, stay for 15 seconds, then settle back.
+async function reveal() {
+  revealing = true
+  settings = await window.zikr.setSettings({ index: (settings.index + 1) % ADHKAR.length })
+  sounds = await window.zikr.sounds()
+  paintZikr()
+  island.classList.add('revealing')
+  setState('open')
+  const bar = $('time')
+  bar.style.transition = 'none'; bar.style.width = '100%'
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bar.style.transition = `width ${SHOW_MS}ms linear`; bar.style.width = '0%'
+  }))
+  if (settings.voice) speak()
+  clearTimeout(hideTimer)
+  hideTimer = setTimeout(endReveal, SHOW_MS)
+}
+
+function endReveal() {
+  revealing = false
+  island.classList.remove('revealing')
+  nextAt = Date.now() + every()
+  if (!hovering && !island.classList.contains('settings')) setState('idle')
+  paintMini()
+}
+
+island.addEventListener('mouseenter', () => {
+  hovering = true
+  window.zikr.interactive(true)
+})
+island.addEventListener('mouseleave', () => {
+  hovering = false
+  window.zikr.interactive(false)
+  setTimeout(() => { if (!hovering && !revealing) setState('idle') }, 700)
+})
+
+$('pill').onclick = () => { if (island.classList.contains('idle')) setState('open') }
+$('shrink').onclick = () => {
+  clearTimeout(voiceTimer)
+  chime.pause()
+  audio.pause()
+  clearTimeout(hideTimer)
+  if (revealing) endReveal()
+  setState('idle')
+}
+$('remove').onclick = event => { event.stopPropagation(); setState('confirm') }
+$('cancel').onclick = () => setState('idle')
+$('confirmRemove').onclick = () => window.zikr.quit()
+$('gear').onclick = () => { paintPrefs(); setState('settings') }
+$('done').onclick = () => setState('open')
+$('voice').onclick = () => save({ voice: !settings.voice })
+$('active').onclick = () => save({ paused: !settings.paused })
+
+window.zikr.onShowNow(() => reveal())
+
+;(async () => {
+  settings = await window.zikr.getSettings()
+  sounds = await window.zikr.sounds()
+  nextAt = Date.now() + every()
+  layout(); applyTheme(); paintZikr(); paintMini()
+  setInterval(() => {
+    paintMini()
+    if (!settings.paused && !revealing && Date.now() >= nextAt && !/settings|confirm/.test(island.className)) reveal()
+  }, 250)
+})()
+</script>
+</body>
+</html>

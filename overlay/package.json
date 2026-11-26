@@ -1,0 +1,17 @@
+{
+  "name": "zikr-island",
+  "productName": "Zikr Island",
+  "version": "0.4.0",
+  "private": true,
+  "description": "A small notch-style zikr reminder that sits on the edge of the screen.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-packager . \"Zikr Island\" --out=dist --overwrite --asar --ignore=^/dist --extend-info=mac-info.plist"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.5.0"
+  }
+}
