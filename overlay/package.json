@@ -1,7 +1,7 @@
 {
   "name": "zikr-island",
   "productName": "Zikr Island",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "A small notch-style zikr reminder that sits on the edge of the screen.",
   "main": "main.js",

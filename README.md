@@ -35,6 +35,7 @@ The island appears the next time you start a Claude session. The first time, the
 - **Reminder:** it opens by itself, plays a soft chime, reads the zikr aloud two seconds later, stays for 15 seconds with a thin line counting down, and settles back. Nothing to press.
 - **× on the card:** read it already? Close it and it goes back to the pill.
 - **Click the pill:** shows the current zikr; the gear on the card opens the settings.
+- **Drag the pill** anywhere. Drop it against any edge and it sticks there as a notch: along the top, on the bottom above the taskbar, or upright on the left or right side. Anywhere else it floats. It remembers the spot, and dropping it near the top centre puts it back in the notch.
 - **× on the pill** (on hover): removes the island after asking you to confirm. It comes back the next time you open Claude, or with `/zikr`.
 - **Settings:** remind every 5, 10, 15, 30 or 60 minutes; place it at the top, top left, top right, bottom left or bottom right; appearance dark, light or a custom colour (seven presets or any colour); voice on or off; reminders on or off.
 - `/zikr` in Claude shows a zikr on the island straight away.

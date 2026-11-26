@@ -80,6 +80,20 @@
   #island.idle { transition-duration: .42s; transition-timing-function: var(--settle); }
   body[data-edge="top"] #island { top: 0; }
   body[data-edge="bottom"] #island { bottom: 20px; border-radius: 16px; }
+  body[data-edge="float"] #island { top: 8px; border-radius: 16px; }
+  /* Stuck to an edge by hand: flush with it, rounded only on the inside, and
+     upright on the left and right like a side notch. */
+  body[data-edge="dock-bottom"] #island { bottom: 0; border-radius: 16px 16px 0 0; }
+  body[data-edge="dock-bottom"] #island:not(.idle) { border-radius: var(--r-open) var(--r-open) 0 0; }
+  body[data-edge="left"] #island, body[data-edge="right"] #island { top: var(--cross, 50%); transform: translateY(-50%); }
+  body[data-edge="left"] #island { left: 0; right: auto; border-radius: 0 16px 16px 0; }
+  body[data-edge="right"] #island { left: auto; right: 0; border-radius: 16px 0 0 16px; }
+  body[data-edge="left"] #island.idle, body[data-edge="right"] #island.idle { width: 32px; height: 120px; }
+  body[data-edge="left"] #island:not(.idle) { border-radius: 0 var(--r-open) var(--r-open) 0; }
+  body[data-edge="right"] #island:not(.idle) { border-radius: var(--r-open) 0 0 var(--r-open); }
+  body[data-edge="left"] .mini, body[data-edge="right"] .mini { flex-direction: column; padding: 12px 0 10px; }
+  body[data-edge="left"] .mini span, body[data-edge="right"] .mini span { padding-right: 0; }
+  body[data-edge="left"] .mini .x, body[data-edge="right"] .mini .x { margin-right: 0; }
   body[data-align="left"] #island { left: 16px; transform: none; }
   body[data-align="right"] #island { left: auto; right: 16px; transform: none; }
   #island.open { width: 392px; height: 104px; }
@@ -90,7 +104,11 @@
   #island.settings { width: 392px; height: 258px; }
   #island.confirm { width: 300px; height: 104px; }
   #island.open, #island.settings, #island.confirm { border-radius: 0 0 var(--r-open) var(--r-open); }
-  body[data-edge="bottom"] #island.open, body[data-edge="bottom"] #island.settings, body[data-edge="bottom"] #island.confirm { border-radius: var(--r-open); }
+  body[data-edge="bottom"] #island.open, body[data-edge="bottom"] #island.settings, body[data-edge="bottom"] #island.confirm,
+  body[data-edge="float"] #island.open, body[data-edge="float"] #island.settings, body[data-edge="float"] #island.confirm { border-radius: var(--r-open); }
+  #island.idle .mini { cursor: grab; }
+  #island.dragging, #island.dragging .mini { cursor: grabbing; }
+  #island.dragging { transition: none; }
 
   .layer { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; filter: blur(6px); transform: scale(.96);
     transition: opacity .14s ease, filter .14s ease, transform .14s ease; }
@@ -325,11 +343,13 @@ function setState(state) {
   if (state === 'idle') { island.classList.remove('revealing'); window.zikr.interactive(false) }
 }
 
-function layout() {
-  const [edge, align = 'center'] = settings.position.split('-')
-  document.body.dataset.edge = edge
-  document.body.dataset.align = align
+function layout(l) {
+  document.body.dataset.edge = l.edge
+  document.body.dataset.align = l.align
+  document.body.style.setProperty('--cross', `${l.cross || 0}px`)
 }
+window.zikr.onLayout(layout)
+window.zikr.onSettings(s => { settings = s; paintPrefs() })
 
 function paintZikr() {
   const [ar, la, me] = ADHKAR[settings.index % ADHKAR.length]
@@ -375,7 +395,6 @@ function paintPrefs() {
 async function save(change) {
   settings = await window.zikr.setSettings(change)
   if ('every' in change || change.paused === false) nextAt = Date.now() + every()
-  if ('position' in change) layout()
   if ('voice' in change) paintZikr()
   if ('theme' in change || 'color' in change) applyTheme()
   paintPrefs(); paintMini()
@@ -435,12 +454,48 @@ island.addEventListener('mouseenter', () => {
   window.zikr.interactive(true)
 })
 island.addEventListener('mouseleave', () => {
+  if (drag) return
   hovering = false
   window.zikr.interactive(false)
   setTimeout(() => { if (!hovering && !revealing) setState('idle') }, 700)
 })
 
-$('pill').onclick = () => { if (island.classList.contains('idle')) setState('open') }
+let drag = null, justDragged = false
+const pill = $('pill')
+pill.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !island.classList.contains('idle') || e.target.closest('#remove')) return
+  drag = { x: e.screenX, y: e.screenY, moving: false }
+  try { pill.setPointerCapture(e.pointerId) } catch { /* a pointer that cannot be captured still drags while over the pill */ }
+})
+pill.addEventListener('pointermove', e => {
+  if (!drag) return
+  const dx = e.screenX - drag.x, dy = e.screenY - drag.y
+  if (!drag.moving) {
+    if (Math.hypot(dx, dy) < 4) return
+    drag.moving = true
+    island.classList.add('dragging')
+    window.zikr.dragStart()
+  }
+  window.zikr.dragMove(dx, dy)
+})
+function endDrag(e) {
+  if (!drag) return
+  const moved = drag.moving
+  drag = null
+  try { if (pill.hasPointerCapture(e.pointerId)) pill.releasePointerCapture(e.pointerId) } catch { /* nothing held */ }
+  island.classList.remove('dragging')
+  if (!moved) return
+  justDragged = true
+  const r = island.getBoundingClientRect()
+  window.zikr.dragEnd({ x: r.left, y: r.top, w: r.width, h: r.height })
+}
+pill.addEventListener('pointerup', endDrag)
+pill.addEventListener('pointercancel', endDrag)
+
+pill.onclick = () => {
+  if (justDragged) { justDragged = false; return }
+  if (island.classList.contains('idle')) setState('open')
+}
 $('shrink').onclick = () => {
   clearTimeout(voiceTimer)
   chime.pause()
@@ -457,16 +512,17 @@ $('done').onclick = () => setState('open')
 $('voice').onclick = () => save({ voice: !settings.voice })
 $('active').onclick = () => save({ paused: !settings.paused })
 
-window.zikr.onShowNow(() => reveal())
+// A reminder never opens under a drag; it comes as soon as the pill is let go.
+window.zikr.onShowNow(() => { if (drag) nextAt = 0; else reveal() })
 
 ;(async () => {
   settings = await window.zikr.getSettings()
   sounds = await window.zikr.sounds()
   nextAt = Date.now() + every()
-  layout(); applyTheme(); paintZikr(); paintMini()
+  layout(await window.zikr.getLayout()); applyTheme(); paintZikr(); paintMini()
   setInterval(() => {
     paintMini()
-    if (!settings.paused && !revealing && Date.now() >= nextAt && !/settings|confirm/.test(island.className)) reveal()
+    if (!settings.paused && !revealing && !drag && Date.now() >= nextAt && !/settings|confirm/.test(island.className)) reveal()
   }, 250)
 })()
 </script>
