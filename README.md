@@ -59,6 +59,14 @@ The island never sends anything to the model and never interrupts Claude.
 
 It goes through them in order and remembers where it stopped.
 
+## What it runs and downloads
+
+- When a Claude Code session starts, the mod (`hooks/register.tsx`) checks for the island app beside the plugin. The first time on a computer it downloads one zip from this repository's GitHub release for the installed version (`zikr-island-<platform>.zip`, about 140 MB) with the system's own `curl`, unpacks it next to the plugin and starts it. GitHub serves the file from `github.com` and its download hosts.
+- If that download is not available (for example on Linux), it falls back to `npm install` in the `overlay` folder, which fetches Electron from the npm registry.
+- `/zikr` asks the running island to show a zikr now.
+- The island plays the bundled sounds in `sounds/` and saves its own settings (interval, position, colour, voice) on your computer.
+- Nothing is sent to Claude, to the model, or to any server. The plugin collects no personal data.
+
 ## Requirements
 
 Claude Code on your own computer: the Claude desktop app or the terminal version, on Windows or macOS. Nothing else to install: the mod downloads the ready-to-run island with the system's own tools. On Linux, or if the download is unavailable, it falls back to installing it with Node.js.

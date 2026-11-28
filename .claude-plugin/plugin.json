@@ -2,7 +2,17 @@
   "name": "zikr-reminder",
   "version": "0.4.1",
   "description": "A notch-style zikr island on the edge of your screen while you work with Claude: the zikr in Arabic, read aloud in a recorded voice, as a gentle reminder every few minutes.",
-  "author": { "name": "Abdelrahman Elgendy" },
+  "author": {
+    "name": "Abdelrahman Elgendy"
+  },
   "repository": "https://github.com/AbdelrahmanEL-gendy/claude-zikr-reminder",
-  "license": "MIT"
+  "license": "MIT",
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "registry.npmjs.org"
+    ]
+  }
 }
