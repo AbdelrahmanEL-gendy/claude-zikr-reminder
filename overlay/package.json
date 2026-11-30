@@ -1,17 +1,35 @@
 {
   "name": "zikr-island",
   "productName": "Zikr Island",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "A small notch-style zikr reminder that sits on the edge of the screen.",
+  "author": "Abdelrahman Elgendy",
   "main": "main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "package": "electron-packager . \"Zikr Island\" --out=dist --overwrite --asar --ignore=^/dist --extend-info=mac-info.plist"
+    "package": "electron-packager . \"Zikr Island\" --out=dist --overwrite --asar --ignore=\"^/(dist|dist-installer|icon\\.iconset)\" --extend-info=mac-info.plist",
+    "installer:win": "electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "ai.growna.zikr-island",
+    "productName": "Zikr Island",
+    "directories": { "output": "dist-installer" },
+    "files": ["main.js", "preload.js", "index.html", "icons/**", "package.json"],
+    "extraResources": [{ "from": "../sounds", "to": "sounds", "filter": ["*.mp3"] }],
+    "win": { "target": "nsis", "icon": "icons/icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "shortcutName": "Zikr Island",
+      "artifactName": "Zikr-Island-Setup.exe"
+    }
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "electron": "^45.5.0"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   }
 }

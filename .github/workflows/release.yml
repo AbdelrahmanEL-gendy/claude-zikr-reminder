@@ -1,6 +1,10 @@
-# Builds the ready-to-run island for Windows and Mac whenever a version tag
-# (v0.4.0, v0.5.0, ...) is pushed, and attaches the zips to that release.
-# The mod downloads the one that matches the computer, so nobody needs Node.js.
+# Builds the island whenever a version tag (v0.5.0, ...) is pushed and
+# attaches everything to that release:
+# - zikr-island-<platform>-<arch>.zip: the island the Claude Code plugin
+#   downloads by itself (no Node.js needed on the user's computer).
+# - Zikr-Island-Setup.exe and Zikr-Island-mac-<arm64|intel>.dmg: the
+#   standalone app people download from growna.ai/zikr, with the voice clips
+#   inside, a tray / menu-bar icon, and start-with-the-computer.
 # The tag must match "version" in .claude-plugin/plugin.json.
 name: Build island
 
@@ -17,9 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, platform: win32, arch: x64 }
-          - { os: macos-latest, platform: darwin, arch: arm64 }
-          - { os: macos-latest, platform: darwin, arch: x64 }
+          - { os: windows-latest, platform: win32, arch: x64, label: x64 }
+          - { os: macos-latest, platform: darwin, arch: arm64, label: arm64 }
+          - { os: macos-latest, platform: darwin, arch: x64, label: intel }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -31,28 +35,54 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      - run: npx electron-packager . "Zikr Island" --platform=${{ matrix.platform }} --arch=${{ matrix.arch }} --out=dist --overwrite --asar --ignore=^/dist --extend-info=mac-info.plist
 
-      - name: Trim and zip for Windows
+      - name: Mac app icon
+        if: matrix.platform == 'darwin'
+        run: |
+          mkdir -p icon.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s icons/icon.png --out icon.iconset/icon_${s}x${s}.png > /dev/null
+            sips -z $((s*2)) $((s*2)) icons/icon.png --out icon.iconset/icon_${s}x${s}@2x.png > /dev/null
+          done
+          iconutil -c icns icon.iconset -o icons/icon.icns
+
+      - name: Package the island
+        run: |
+          icon=""
+          if [ "${{ matrix.platform }}" = "darwin" ]; then icon="--icon=icons/icon.icns"; fi
+          npx electron-packager . "Zikr Island" --platform=${{ matrix.platform }} --arch=${{ matrix.arch }} --out=dist --overwrite --asar --ignore="^/(dist|dist-installer|icon\.iconset)" --extend-info=mac-info.plist $icon
+
+      - name: Windows, the plugin zip and the installer
         if: matrix.platform == 'win32'
         shell: pwsh
         run: |
           $app = "dist/Zikr Island-win32-x64"
           Get-ChildItem "$app/locales" -Filter *.pak | Where-Object Name -ne 'en-US.pak' | Remove-Item
           & "$env:SystemRoot\System32\tar.exe" -a -c -f "dist/zikr-island-win32-x64.zip" -C $app *
+          npx electron-builder --win nsis --x64 --publish never
+          Copy-Item "dist-installer/Zikr-Island-Setup.exe" "dist/Zikr-Island-Setup.exe"
 
-      - name: Sign and zip for Mac
+      - name: Mac, the plugin zip and the disk image
         if: matrix.platform == 'darwin'
         run: |
           app="dist/Zikr Island-darwin-${{ matrix.arch }}/Zikr Island.app"
           codesign --force --deep --sign - "$app"
           ditto -c -k --keepParent "$app" "dist/zikr-island-darwin-${{ matrix.arch }}.zip"
+          # the standalone app carries its own voice clips
+          stage="dist/dmg"
+          mkdir -p "$stage"
+          ditto "$app" "$stage/Zikr Island.app"
+          mkdir -p "$stage/Zikr Island.app/Contents/Resources/sounds"
+          cp ../sounds/*.mp3 "$stage/Zikr Island.app/Contents/Resources/sounds/"
+          codesign --force --deep --sign - "$stage/Zikr Island.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "Zikr Island" -srcfolder "$stage" -ov -format UDZO "dist/Zikr-Island-mac-${{ matrix.label }}.dmg"
 
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Ready-to-run zikr island for Windows and Mac." \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Zikr Island for Windows and Mac." \
             || true
-          gh release upload "$GITHUB_REF_NAME" dist/zikr-island-*.zip --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/zikr-island-*.zip dist/Zikr-Island-* --clobber

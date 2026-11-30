@@ -215,8 +215,8 @@
   </div>
 
   <div class="layer ask" role="alertdialog" aria-label="Remove the zikr island">
-    <b>Remove the zikr island?</b>
-    <p>It comes back the next time you open Claude.</p>
+    <b id="askTitle">Remove the zikr island?</b>
+    <p id="askBody">It comes back the next time you open Claude.</p>
     <div class="btns"><button class="btn" id="cancel">Cancel</button><button class="btn danger" id="confirmRemove">Remove</button></div>
   </div>
 
@@ -506,7 +506,7 @@ $('shrink').onclick = () => {
 }
 $('remove').onclick = event => { event.stopPropagation(); setState('confirm') }
 $('cancel').onclick = () => setState('idle')
-$('confirmRemove').onclick = () => window.zikr.quit()
+$('confirmRemove').onclick = () => { setState('idle'); window.zikr.quit() }
 $('gear').onclick = () => { paintPrefs(); setState('settings') }
 $('done').onclick = () => setState('open')
 $('voice').onclick = () => save({ voice: !settings.voice })
@@ -514,6 +514,15 @@ $('active').onclick = () => save({ paused: !settings.paused })
 
 // A reminder never opens under a drag; it comes as soon as the pill is let go.
 window.zikr.onShowNow(() => { if (drag) nextAt = 0; else reveal() })
+
+// Installed on its own, the remove button hides the island to the tray.
+window.zikr.mode().then(mode => {
+  if (mode === 'plugin') return
+  $('askTitle').textContent = 'Hide the zikr island?'
+  $('askBody').textContent = mode === 'mac' ? 'Bring it back from the moon in your menu bar.' : 'Bring it back from the moon in your taskbar tray.'
+  $('confirmRemove').textContent = 'Hide'
+})
+window.zikr.onOpenSettings(() => { paintPrefs(); setState('settings') })
 
 ;(async () => {
   settings = await window.zikr.getSettings()

@@ -1,3 +1,5 @@
 overlay/node_modules/
 overlay/dist/
+overlay/dist-installer/
+overlay/icon.iconset/
 .island/

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL } = require('url')
@@ -17,12 +17,75 @@ if (process.platform === 'darwin') app.dock?.hide()
 
 const W = 460
 const H = 300
-// The mod passes its sounds folder; from source it sits beside this folder.
+// Two ways to run. The Claude Code plugin opens the island and passes its
+// sounds folder; it lives and dies with the Claude session. Installed on its
+// own (the download on growna.ai/zikr), it is a small app with a tray or
+// menu-bar icon, its sounds packed inside, and it can start with the computer.
 const soundsArg = process.argv.find(a => a.startsWith('--sounds='))
-const SOUNDS = soundsArg ? soundsArg.slice('--sounds='.length) : path.join(__dirname, '..', 'sounds')
-const DEFAULTS = { every: 900, position: 'top-center', spot: null, theme: 'dark', color: '#1c2a48', voice: true, paused: false, index: 0 }
+const MANAGED = Boolean(soundsArg)
+const SOUNDS = soundsArg
+  ? soundsArg.slice('--sounds='.length)
+  : app.isPackaged
+    ? path.join(process.resourcesPath, 'sounds')
+    : path.join(__dirname, '..', 'sounds')
+const DEFAULTS = { loginAsked: false, every: 900, position: 'top-center', spot: null, theme: 'dark', color: '#1c2a48', voice: true, paused: false, index: 0 }
 
 let win = null
+let tray = null
+
+// ---------- the standalone app's tray / menu-bar icon ----------
+
+function showIsland() {
+  if (win && !win.isVisible()) win.showInactive()
+  refreshTray()
+}
+
+function hideIsland() {
+  win?.hide()
+  refreshTray()
+}
+
+function refreshTray() {
+  if (!tray) return
+  const isMac = process.platform === 'darwin'
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Show a zikr now', click: () => { showIsland(); win.webContents.send('show-now') } },
+    { label: 'Settings', click: () => { showIsland(); win.webContents.send('open-settings') } },
+    win?.isVisible()
+      ? { label: 'Hide the island', click: hideIsland }
+      : { label: 'Show the island', click: showIsland },
+    { type: 'separator' },
+    {
+      label: isMac ? 'Open at login' : 'Start with my computer',
+      type: 'checkbox',
+      checked: app.getLoginItemSettings().openAtLogin,
+      enabled: app.isPackaged,
+      click: item => { app.setLoginItemSettings({ openAtLogin: item.checked }); refreshTray() },
+    },
+    { type: 'separator' },
+    { label: 'Quit Zikr Island', click: () => app.quit() },
+  ]))
+}
+
+function buildTray() {
+  const isMac = process.platform === 'darwin'
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'icons', isMac ? 'trayTemplate.png' : 'tray.png'))
+  if (isMac) icon.setTemplateImage(true)
+  tray = new Tray(icon)
+  tray.setToolTip('Zikr Island')
+  // Windows: a left click brings the island back and shows a zikr.
+  tray.on('click', () => { if (!isMac) { showIsland(); win.webContents.send('show-now') } })
+  refreshTray()
+}
+
+// The first time the installed app runs, it starts with the computer, as a
+// reminder should. The tray menu turns it off.
+function firstRunLogin() {
+  const s = loadSettings()
+  if (!app.isPackaged || s.loginAsked) return
+  app.setLoginItemSettings({ openAtLogin: true })
+  saveSettings({ ...s, loginAsked: true })
+}
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 
@@ -185,8 +248,13 @@ app.whenReady().then(() => {
     win.webContents.on('console-message', e => console.log('renderer', e.level, e.message))
   }
   win.loadFile(path.join(__dirname, 'index.html'))
+  if (!MANAGED) {
+    buildTray()
+    firstRunLogin()
+  }
   win.once('ready-to-show', () => {
     win.showInactive()
+    refreshTray()
     if (process.argv.includes('--show')) win.webContents.send('show-now')
   })
 
@@ -199,6 +267,8 @@ app.whenReady().then(() => {
 app.on('second-instance', (_event, argv, _cwd, extra) => {
   if (process.env.ZIKR_DEBUG) console.log('second-instance', JSON.stringify({ argv, extra }))
   if (!win) return
+  // Opening the app again (its shortcut, or /zikr) brings a hidden island back.
+  showIsland()
   if (argv.includes('--show') || extra?.show) win.webContents.send('show-now')
   // Debug only: press a control by id, to check a state without a mouse.
   const press = process.env.ZIKR_DEBUG && argv.find(a => a.startsWith('--press='))
@@ -257,6 +327,9 @@ ipcMain.handle('sounds', () => ({ base: pathToFileURL(SOUNDS + path.sep).href, f
 ipcMain.on('mouse', (_event, isInteractive) => {
   win?.setIgnoreMouseEvents(!isInteractive, { forward: true })
 })
-ipcMain.on('quit', () => app.quit())
+ipcMain.handle('mode', () => (MANAGED ? 'plugin' : process.platform === 'darwin' ? 'mac' : 'windows'))
+// The island's own remove button: with Claude it closes until the next
+// session; installed on its own it hides, and the tray icon brings it back.
+ipcMain.on('quit', () => (MANAGED ? app.quit() : hideIsland()))
 
 app.on('window-all-closed', () => app.quit())

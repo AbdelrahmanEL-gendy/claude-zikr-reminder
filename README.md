@@ -4,7 +4,17 @@ A small glossy island on the edge of your screen that keeps you remembering Alla
 
 > سُبْحَانَ اللَّهِ · SubhanAllah: Glory be to Allah
 
-## Install
+## Download the app
+
+You don't need Claude Code: Zikr Island also runs as a small app of its own, with a moon icon in the taskbar tray (Windows) or menu bar (Mac) to show a zikr now, open the settings, hide the island or quit. It starts with your computer; untick that in the moon menu.
+
+- **Windows:** [Zikr-Island-Setup.exe](https://github.com/AbdelrahmanEL-gendy/claude-zikr-reminder/releases/latest/download/Zikr-Island-Setup.exe). Windows may say "Windows protected your PC": click **More info**, then **Run anyway**.
+- **Mac with Apple silicon (M1 and later):** [Zikr-Island-mac-arm64.dmg](https://github.com/AbdelrahmanEL-gendy/claude-zikr-reminder/releases/latest/download/Zikr-Island-mac-arm64.dmg)
+- **Mac with Intel:** [Zikr-Island-mac-intel.dmg](https://github.com/AbdelrahmanEL-gendy/claude-zikr-reminder/releases/latest/download/Zikr-Island-mac-intel.dmg)
+
+On a Mac, drag Zikr Island into Applications and open it. The first time, macOS blocks it because the app is not from the App Store: open **System Settings, Privacy & Security**, scroll down and click **Open Anyway**.
+
+## Install in Claude Code
 
 **Claude desktop app:** click **+** next to the message box, choose **Plugins**, then **Add marketplace** and enter:
 
